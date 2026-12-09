@@ -15,7 +15,8 @@ projects.json
 # Local memory mirror
 .cache/
 
-.claude/
+.claude/*
+!.claude/rules/
 
 # Frontend
 web/node_modules/
