@@ -11,7 +11,7 @@ A durable workflow engine for AI-driven development work. Workflows (stored in P
 - **`cmd/migrate`** one-shot: goose migrations + River migrations (`DATABASE_URL`). Runs before everything else (compose `migrate` service).
 - **`cmd/trigger`** polls Forgejo for each workflow's trigger (`trigger.forgejo`: repos + label), maps the issue to a project via `projects.json` `label`, starts a process, and resumes processes waiting on an issue comment. On start it imports `WORKFLOWS_DIR` files only for workflow names not in the DB yet (after that the DB, edited from the UI, is the source). Every poll it also refreshes plugin manifests/health and runs the plugin job watchdog.
 - **`cmd/worker`** River worker, `--queues=claude,default`. The `claude` queue runs one step at a time per worker (Claude CLI + git + Go toolchain for tests, memory mirror); the `default` queue runs `DEFAULT_QUEUE_MAX_WORKERS` concurrent steps (tracker calls, no Claude).
-- **`cmd/webui`** embedded React SPA + REST/WebSocket server (`127.0.0.1:8080`) and the core API plugins call (job callbacks, triggers). Needs `DATABASE_URL`, `CALLBACK_SECRET`, `FORGEJO_URL`, `FORGEJO_TOKEN`, `PROJECTS_CONFIG`, `REDIS_URL`.
+- **`cmd/webui`** embedded React SPA + REST/WebSocket server (`127.0.0.1:8080`) and the core API plugins call (job callbacks, triggers). Requires `DATABASE_URL`, `CALLBACK_SECRET`, `FORGEJO_URL`, `FORGEJO_TOKEN`; `PROJECTS_CONFIG` (default `/config/projects.json`) and `REDIS_URL` (default `redis://redis:6379`) have defaults.
 - **Plugin env**: worker needs `CORE_PUBLIC_URL` (base URL plugins reach the webui at, compose `http://webui:8080`) and `CALLBACK_SECRET` (HMAC key of callback URLs, same value in webui); every binary that talks to plugins reads `PLUGIN_<NAME>_TOKEN` (`-` → `_`, upper case; never stored in the DB) and `PLUGIN_REFRESH_INTERVAL` (catalog reload, default `30s`).
 
 Scale claude workers with `just scale-claude n=3` (each replica mirrors the Claude memory on its own start; no shared `/state/memory` volume).
@@ -36,7 +36,7 @@ CI is `.github/workflows/ci.yml` (GitHub Actions): `go` (gofmt, vet, unit tests,
 ## Project-specific gotchas
 
 - **LSP diagnostics go stale** during big refactors (errors about old interface signature after regen mocks). Trust `go build ./...` + `go test ./...`, not IDE squiggles.
-- **No cross-step session continuity.** Steps run in different processes; `--resume sessionID` is never used. Each step rebuilds context from issue body + comments + process vars.
+- **No cross-step session continuity.** Steps run in different processes; `agent.ClaudeAgent.ImplementIssue` can pass `--resume`, but the implement processor (`internal/pipeline/impl`) always passes an empty session id, so no session is ever resumed. Each step rebuilds context from issue body + comments + process vars.
 
 ## Rules by area
 
